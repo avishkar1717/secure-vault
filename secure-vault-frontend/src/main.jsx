@@ -8,7 +8,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 
 const darkTheme = createTheme({
   palette: {
-    mode: 'dark',
+    mode: 'light',
     primary: {
       main: '#ffffff', // Pure White for high contrast
       light: '#f8fafc', // Slate 50
@@ -22,7 +22,7 @@ const darkTheme = createTheme({
       contrastText: '#ffffff',
     },
     background: {
-      default: '#000000', // Pure Black (Apple style)
+      default: '#913c3c', // Pure Black (Apple style)
       paper: '#1c1c1e', // Apple Dark Gray
     },
     text: {

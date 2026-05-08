@@ -2,9 +2,9 @@ import { createTheme } from '@mui/material/styles';
 
 const theme = createTheme({
     palette: {
-        mode: 'dark',
+        mode: 'light',
         primary: {
-            main: '#ef4444', // Crimson Red
+            main: '#a93737', // Crimson Red
             light: '#f87171',
             dark: '#dc2626',
             contrastText: '#ffffff',
@@ -16,7 +16,7 @@ const theme = createTheme({
             contrastText: '#ffffff',
         },
         background: {
-            default: '#18181b', // Gunmetal Grey (Zinc 900)
+            default: '#464679', // Gunmetal Grey (Zinc 900)
             paper: '#27272a',   // Zinc 800
         },
         text: {
@@ -66,7 +66,7 @@ const theme = createTheme({
             styleOverrides: {
                 root: {
                     backgroundImage: 'none',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(137, 63, 63, 0.05)',
                 },
             },
         },

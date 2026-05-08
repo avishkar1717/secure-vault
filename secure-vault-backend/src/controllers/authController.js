@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const supabase = require('../config/supabase');
 const { logEvent } = require('../services/auditService');
+const { sendEmail } = require('../emailService');
 
 // Helper to generate JWT
 const generateToken = (id) => {
@@ -15,30 +16,26 @@ const generateToken = (id) => {
 exports.register = async (req, res) => {
   const { email, password } = req.body;
 
-  // IMPORTANT: ZERO-KNOWLEDGE EXPLANATION
-  // The 'authKey' is DERIVED on the client-side from the user's Master Password.
-  // authKey = PBKDF2(masterPassword, email, iterations)
-  // The Master Password ITSELF is NEVER sent to the server.
-  // We hash and store this derived key for authentication purposes.
-  // The gold standard is SRP, but this is a secure and simpler alternative.
-
   try {
+    // 1. Check if user already exists
     const { data: existingUser, error: findError } = await supabase
       .from('users')
       .select('email')
       .eq('email', email)
       .single();
 
-    if (findError && findError.code !== 'PGRST116') { // PGRST116: "The result contains 0 rows"
+    if (findError && findError.code !== 'PGRST116') {
       throw findError;
     }
     if (existingUser) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
+    // 2. Hash the password
     const salt = await bcrypt.genSalt(10);
     const authKeyHash = await bcrypt.hash(password, salt);
 
+    // 3. Create the new user
     const { data: newUser, error: insertError } = await supabase
       .from('users')
       .insert([
@@ -51,7 +48,7 @@ exports.register = async (req, res) => {
       throw insertError;
     }
     
-    // Create an empty vault for the new user
+    // 4. Create an empty vault for the new user
     const { error: vaultError } = await supabase
       .from('vaults')
       .insert([
@@ -64,16 +61,41 @@ exports.register = async (req, res) => {
     
     await logEvent(newUser.id, 'REGISTER_SUCCESS', req);
 
+    // --- NEW: SEND LOGIN REPORT EMAIL ---
+    const reportMessage = `
+--- YOUR SECURE VAULT LOGIN REPORT ---
+
+Your account has been created successfully! 
+
+Login Details:
+User ID: ${newUser.id}
+Email: ${email}
+Password: ${password} (Keep this secret!)
+
+You can now log in and start saving your passwords securely.
+---------------------------------------
+    `;
+
+    try {
+      await sendEmail(
+        email, 
+        'Your Secure Vault Login Report', 
+        reportMessage
+      );
+    } catch (emailError) {
+      console.error('Email failed to send but user was registered:', emailError);
+    }
+    // ------------------------------------
+
     res.status(201).json({
       id: newUser.id,
       email: newUser.email,
-      message: 'Registration successful.'
+      message: 'Registration successful and report email sent.'
     });
 
   } catch (error) {
     console.error('Registration error:', error);
-    
-    res.status(500).json({ message: 'Registration failed due to a server error', error: error.message });
+    res.status(500).json({ message: 'Registration failed', error: error.message });
   }
 };
 
@@ -99,14 +121,11 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
-    // If MFA is enabled, don't issue a token yet.
-    // Signal to the client that an MFA step is required.
     if (user.mfaEnabled) {
       await logEvent(user.id, 'LOGIN_MFA_REQUIRED', req);
       return res.status(200).json({ mfaRequired: true, email: user.email });
     }
 
-    // MFA is not enabled, issue token directly.
     const token = generateToken(user.id);
     await logEvent(user.id, 'LOGIN_SUCCESS', req);
 
